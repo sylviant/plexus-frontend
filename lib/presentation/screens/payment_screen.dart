@@ -1,10 +1,5 @@
 import 'dart:convert';
-<<<<<<< HEAD
 import 'package:material_ui/material_ui.dart';
-=======
-import 'dart:math';
-import 'package:flutter/material.dart';
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:plexus/core/providers/auth_provider.dart';
@@ -44,14 +39,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool    _isPaying       = false;
   PayStep? _step;
 
-<<<<<<< HEAD
   // One key per checkout, so a retry after a failed payment finds the same order instead of creating another.
-  final String _idempotencyKey =
+  // If the buyer changes the address or the country between two attempts, a new key is used (a new order is needed).
+  static String _freshKey() =>
       'pay-${DateTime.now().microsecondsSinceEpoch}-${UniqueKey().hashCode}';
-=======
-  // One random key per checkout: a retry after a failed payment finds the same order, never a second one.
-  String? _idempotencyKey;
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
+  String _idempotencyKey = _freshKey();
+  String _keyInputs = '';
 
   Map<String, dynamic>? get _singleProduct =>
       widget.productData?['singleProduct'] as Map<String, dynamic>?;
@@ -69,11 +62,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void dispose() {
     _addressController.dispose();
     super.dispose();
-  }
-
-  String _newKey() {
-    final r = Random.secure();
-    return List.generate(24, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   }
 
   void _showSnack(String msg, Color color, IconData icon) {
@@ -169,13 +157,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   /// Creates the order on the server (the server sets every price) and returns it.
   Future<Map<String, dynamic>> _createOrder(AuthProvider auth, CartProvider cart) async {
+    // New delivery details since the last attempt: this is a different order, so it gets a new key.
+    final inputs = '${_addressController.text.trim()}|$_countryCode';
+    if (inputs != _keyInputs) {
+      if (_keyInputs.isNotEmpty) _idempotencyKey = _freshKey();
+      _keyInputs = inputs;
+    }
+
     final isSingle = _singleProduct != null;
-<<<<<<< HEAD
     final items = isSingle
-        ? [{'productId': (_singleProduct!['_id'] ?? _singleProduct!['id']).toString(), 'quantity': 1}]
-        : cart.items.values.map((i) => {'productId': i.id, 'quantity': i.quantity}).toList();
-=======
-    final List<Map<String, dynamic>> items = isSingle
         ? [
       {
         'productId': (_singleProduct!['_id'] ?? _singleProduct!['id']).toString(),
@@ -194,18 +184,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (i.size != null) 'size': i.size,
     })
         .toList();
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
     final String? promoCode = widget.productData?['promoCode'] as String?;
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/orders'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ${auth.token}',
-<<<<<<< HEAD
         'Idempotency-Key': _idempotencyKey,
-=======
-        'Idempotency-Key': _idempotencyKey ??= _newKey(),
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
       },
       body: json.encode({
         'items': items,

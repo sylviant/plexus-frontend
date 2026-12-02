@@ -5,9 +5,8 @@ import 'package:plexus/core/api_config.dart';
 import 'package:plexus/core/http_auth.dart' as http;
 import 'package:go_router/go_router.dart';
 import 'dart:convert';
-import 'package:provider/provider.dart';
-import 'package:plexus/core/providers/auth_provider.dart';
-import 'package:plexus/core/services/escrow_pay_service.dart';
+import 'package:plexus/blockchain/v2/escrow_session.dart';
+import 'package:plexus/blockchain/v2/escrow_v2_errors.dart';
 import 'package:plexus/l10n/l10n.dart';
 
 class DisputeScreen extends StatefulWidget {
@@ -68,7 +67,7 @@ class _DisputeScreenState extends State<DisputeScreen>
     super.dispose();
   }
 
-  // ─── Backend logic (unchanged) ───────────────────────────────────────────
+  // ─── Backend logic ───────────────────────────────────────────────────────
 
   Future<void> _pickImage() async {
     if (_photoFiles.length >= 3) return;
@@ -89,6 +88,28 @@ class _DisputeScreenState extends State<DisputeScreen>
     if (video != null) setState(() => _videoFile = video);
   }
 
+  /// Opens the dispute on the V2 escrow contract with the buyer's own wallet.
+  /// Returns true only when the transaction went through.
+  Future<bool> _openDisputeOnChain(String orderId) async {
+    final session = EscrowSession.instance;
+    if (!session.isConnected) {
+      _showSnack(l10n.connecteTonWalletDAbord, Colors.orange,
+          Icons.warning_amber_rounded);
+      return false;
+    }
+    try {
+      await session.service
+          .openDispute(EscrowSession.orderRefFor(orderId), _selectedMotif);
+      return true;
+    } on EscrowException catch (e) {
+      _showSnack(e.message, _danger, Icons.error_outline_rounded);
+    } catch (e) {
+      _showSnack(interpretError(e).message, _danger,
+          Icons.error_outline_rounded);
+    }
+    return false;
+  }
+
   Future<void> _submitDispute() async {
     if (_descriptionController.text.isEmpty) {
       _showSnack(l10n.laDescriptionEstObligatoire, _danger,
@@ -101,6 +122,12 @@ class _DisputeScreenState extends State<DisputeScreen>
     try {
       final String orderId =
       (widget.order['_id'] ?? widget.order['id'] ?? '').toString();
+
+      // Order paid through the V2 escrow contract: the dispute must also be opened on-chain,
+      // otherwise the contract keeps its release timer running.
+      final String? escrowId = widget.order['escrowId']?.toString();
+      final bool paidOnChain =
+          escrowId != null && escrowId != 'null' && escrowId.isNotEmpty;
 
       var request = http.MultipartRequest(
           'POST', Uri.parse('${ApiConfig.baseUrl}/disputes'));
@@ -128,22 +155,15 @@ class _DisputeScreenState extends State<DisputeScreen>
       var streamedResponse = await request.send();
       var res = await http.Response.fromStream(streamedResponse);
 
-      if (res.statusCode == 201 || res.statusCode == 200) {
-        // Commande payée via escrow : on ouvre aussi le litige ON-CHAIN (page Thirdweb).
-        final String? escrowId = widget.order['escrowId']?.toString();
-        if (mounted && escrowId != null && escrowId != 'null' && escrowId.isNotEmpty) {
-          final auth = Provider.of<AuthProvider>(context, listen: false);
-          if (auth.token != null) {
-            try {
-              await EscrowPayService.open(
-                orderId: orderId,
-                token: auth.token!,
-                action: EscrowAction.dispute,
-              );
-            } catch (e) {
-              debugPrint('On-chain dispute not opened: $e');
-            }
-          }
+      // 409 on an escrow order = the evidence is already stored (a previous attempt): go on to the wallet step.
+      final bool evidenceStored = res.statusCode == 201 ||
+          res.statusCode == 200 ||
+          (paidOnChain && res.statusCode == 409);
+
+      if (evidenceStored) {
+        if (paidOnChain) {
+          final bool opened = await _openDisputeOnChain(orderId);
+          if (!opened) return; // stay on this screen so the buyer can try again
         }
         if (mounted) {
           context.pop();
@@ -166,7 +186,7 @@ class _DisputeScreenState extends State<DisputeScreen>
           );
         }
       } else {
-        debugPrint("SERVER ERROR 500 BODY: ${res.body}");
+        debugPrint("SERVER ERROR BODY: ${res.body}");
         throw Exception(l10n.erreur('${res.statusCode}', res.body));
       }
     } catch (e) {
@@ -589,21 +609,12 @@ class _DisputeScreenState extends State<DisputeScreen>
                     boxShadow: _isSubmitting
                         ? []
                         : [
-<<<<<<< HEAD
-                            BoxShadow(
-                              color: _danger.withValues(alpha: 0.35),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-=======
                       BoxShadow(
-                        color: _danger.withOpacity(0.35),
+                        color: _danger.withValues(alpha: 0.35),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
                     ],
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
                   ),
                   child: ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitDispute,
