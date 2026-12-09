@@ -5,6 +5,7 @@ import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:plexus/core/api_config.dart';
+import 'package:plexus/core/evm_address.dart';
 import 'package:plexus/l10n/l10n.dart';
 import 'package:plexus/presentation/widgets/escrow_balances_card.dart';
 
@@ -220,12 +221,16 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
 
   void _showAddWalletDialog() {
     final nameCtrl    = TextEditingController();
-    final networkCtrl = TextEditingController();
     final addressCtrl = TextEditingController();
+    var network = evmPayoutNetworks.first; // BSC: escrow payouts are on BNB Smart Chain
+    String? nameError;
+    String? addressError;
+    String? serverError;
+    var saving = false;
 
     showDialog(
       context: context,
-      builder: (context) => Dialog(
+      builder: (context) => StatefulBuilder(builder: (context, setDialog) => Dialog(
         backgroundColor: _surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
@@ -242,10 +247,27 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   style: TextStyle(color: _textSec, fontSize: 13, height: 1.4)),
               const SizedBox(height: 24),
               _buildDialogField(controller: nameCtrl,    label: l10n.nomDuPortefeuille, hint: l10n.exMonWalletUsdt),
+              if (nameError != null) _dialogError(nameError!),
               const SizedBox(height: 14),
-              _buildDialogField(controller: networkCtrl, label: l10n.reseau,              hint: l10n.exTrc20Erc20),
+              Text(l10n.reseau, style: TextStyle(color: _textSec, fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: network,
+                dropdownColor: _surfaceAlt,
+                style: TextStyle(color: _textPri, fontSize: 14),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: _surfaceAlt,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+                items: [for (final n in evmPayoutNetworks) DropdownMenuItem(value: n, child: Text(n))],
+                onChanged: saving ? null : (v) => setDialog(() => network = v ?? network),
+              ),
               const SizedBox(height: 14),
               _buildDialogField(controller: addressCtrl, label: l10n.adresseBlockchain,  hint: "0x...",  isMonospace: true),
+              if (addressError != null) _dialogError(addressError!),
+              if (serverError != null) ...[const SizedBox(height: 10), _dialogError(serverError!)],
               const SizedBox(height: 28),
               Row(
                 children: [
@@ -266,9 +288,22 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        _addWallet(nameCtrl.text, networkCtrl.text, addressCtrl.text);
-                        Navigator.pop(context);
+                      onPressed: saving ? null : () async {
+                        // check here first (same rules as the server), so a typo never reaches it
+                        setDialog(() {
+                          nameError = nameCtrl.text.trim().isEmpty ? 'Give the wallet a name.' : null;
+                          addressError = evmAddressProblem(addressCtrl.text);
+                          serverError = null;
+                        });
+                        if (nameError != null || addressError != null) return;
+                        setDialog(() => saving = true);
+                        final problem = await _addWallet(nameCtrl.text, network, addressCtrl.text);
+                        if (!context.mounted) return;
+                        if (problem == null) {
+                          Navigator.pop(context);
+                        } else {
+                          setDialog(() { saving = false; serverError = problem; });
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _accent,
@@ -287,9 +322,14 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
+
+  Widget _dialogError(String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(text, style: const TextStyle(color: Colors.redAccent, fontSize: 12, height: 1.3)),
+      );
 
   Widget _buildDialogField({
     required TextEditingController controller,
@@ -333,19 +373,25 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     );
   }
 
-  Future<void> _addWallet(String name, String network, String address) async {
+  /// Saves the payout wallet. Returns why it was refused, or null when it was saved.
+  Future<String?> _addWallet(String name, String network, String address) async {
     final user = Provider.of<AuthProvider>(context, listen: false).currentUser;
-    if (user == null || name.isEmpty || address.isEmpty) return;
-
+    if (user == null) return 'Log in again.';
     try {
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/users/${user.id}/wallets'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'name': name, 'network': network, 'address': address}),
+        body: json.encode({'name': name.trim(), 'network': network, 'address': address.trim()}),
       );
-
-      if (response.statusCode == 201) {
-        _fetchUserData();
+      if (response.statusCode != 201) {
+        try {
+          final msg = (json.decode(response.body) as Map)['msg'];
+          if (msg is String && msg.isNotEmpty) return msg;
+        } catch (_) {}
+        return 'The wallet could not be saved (error ${response.statusCode}).';
+      }
+      _fetchUserData();
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(children: [
@@ -360,8 +406,10 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           ),
         );
       }
+      return null;
     } catch (e) {
       debugPrint("Erreur ajout: $e");
+      return 'The server could not be reached. Check your connection and try again.';
     }
   }
 
