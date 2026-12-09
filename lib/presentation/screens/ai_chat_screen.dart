@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/api_config.dart';
 import '../../core/models/ai_product.dart';
 import '../../core/services/ai_chat_service.dart';

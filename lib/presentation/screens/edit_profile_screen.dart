@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:plexus/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:plexus/core/api_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'dart:convert';
 import 'package:plexus/l10n/l10n.dart';
 

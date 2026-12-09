@@ -5,7 +5,7 @@ import 'package:dash_chat_2/dash_chat_2.dart';
 import 'package:plexus/core/providers/auth_provider.dart';
 import 'package:plexus/core/providers/socket_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/api_config.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexus/l10n/l10n.dart';

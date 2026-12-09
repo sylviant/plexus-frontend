@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart'; // Import indispensable ajouté pour SchedulerPhase
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/api_config.dart';
 
 class NotificationProvider with ChangeNotifier {

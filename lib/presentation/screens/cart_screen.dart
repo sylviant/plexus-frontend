@@ -5,7 +5,7 @@ import 'package:plexus/core/models/cart_item.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexus/core/api_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/l10n/l10n.dart';
 
 class CartScreen extends StatefulWidget {

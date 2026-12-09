@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import '../models/ai_product.dart';
 import '../api_config.dart';
 import 'package:plexus/l10n/l10n.dart';

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/api_config.dart';
 import 'package:plexus/presentation/widgets/product_card.dart';
 import 'package:plexus/l10n/l10n.dart';

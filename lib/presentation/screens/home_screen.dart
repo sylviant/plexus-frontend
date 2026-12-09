@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/models/user_type.dart';
 import 'package:plexus/core/providers/user_provider.dart';
 import 'package:plexus/core/providers/notification_provider.dart';

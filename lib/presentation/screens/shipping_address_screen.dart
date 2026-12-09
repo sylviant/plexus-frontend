@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:plexus/core/api_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:plexus/core/constants/countries.dart';
 import 'dart:convert';
 import 'package:plexus/l10n/l10n.dart';

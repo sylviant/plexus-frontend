@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:plexus/core/http_auth.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:plexus/blockchain/v2/escrow_session.dart';
 import 'package:plexus/blockchain/v2/escrow_v2_errors.dart';
