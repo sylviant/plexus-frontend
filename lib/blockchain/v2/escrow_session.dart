@@ -42,11 +42,15 @@ class EscrowSession {
 
   /// Starts a WalletConnect pairing. Returns the link to show as a QR code or open in a wallet app, or null when a
   /// wallet is already connected. [onConnected] fires when the user approves in the wallet.
-  Future<String?> startWalletConnect({required void Function() onConnected}) {
+  Future<String?> startWalletConnect({
+    required void Function() onConnected,
+    void Function(EscrowException error)? onFailed,
+  }) {
     _wc.onConnected = () {
       _sender = _wc;
       onConnected();
     };
+    _wc.onPairingFailed = onFailed;
     return _wc.startPairing();
   }
 

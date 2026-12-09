@@ -28,6 +28,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- plexus://wc: wallet apps (WalletConnect) open this after the user approves, to come back to Plexus -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="plexus" android:host="wc"/>
+            </intent-filter>
+            <!-- the link only brings the app to the front; it must not be pushed as a screen route -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <meta-data
             android:name="flutterEmbedding"
@@ -48,5 +57,16 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- wallet links (lib/blockchain/v2/wallet_prompt.dart, knownWallets): lets the app see which are installed -->
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="metamask"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="trust"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="bnc"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="cbwallet"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="rainbow"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="safepal"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="okex"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="cryptowallet"/></intent>
+        <!-- any other WalletConnect wallet -->
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="wc"/></intent>
     </queries>
 </manifest>

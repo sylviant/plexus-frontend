@@ -122,6 +122,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// True when a wallet is connected. Otherwise starts the connection and returns false (see ensureEscrowWallet).
   Future<bool> _ensureWallet() => ensureEscrowWallet(
+        context: context,
         onMessage: (m, isError) => _snack(m, isError ? Colors.red : Colors.orange),
         connectFirstText: l10n.connecteTonWalletDAbord,
       );

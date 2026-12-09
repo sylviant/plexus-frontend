@@ -1,17 +1,16 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:plexus/core/providers/auth_provider.dart';
 import 'package:plexus/core/providers/cart_provider.dart';
 import 'package:plexus/blockchain/v2/escrow_session.dart';
 import 'package:plexus/blockchain/v2/escrow_v2_errors.dart';
 import 'package:plexus/blockchain/v2/escrow_v2_models.dart';
+import 'package:plexus/blockchain/v2/wallet_prompt.dart';
 import 'package:provider/provider.dart';
 import 'package:plexus/core/http_auth.dart' as http;
 import 'package:go_router/go_router.dart';
 import 'package:plexus/core/api_config.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:plexus/core/constants/countries.dart';
 import 'package:plexus/l10n/l10n.dart';
@@ -101,47 +100,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final uri = await _session.startWalletConnect(onConnected: _onWalletConnected);
       if (uri == null || !mounted) return;
 
-      // On a phone (app or mobile browser), open the wallet app straight away: a QR code cannot be
-      // scanned from the screen showing it. Otherwise, or if no wallet opens, show the QR code.
-      final onPhone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
-      var opened = false;
-      if (onPhone) {
-        try {
-          opened = await launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
-        } catch (_) {
-          opened = false;
-        }
-      }
-      // A browser cannot tell whether a wallet app really opened, so the web keeps the QR code as a fallback.
-      if (kIsWeb) opened = false;
-      if (!opened && mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: true,
-          builder: (ctx) => Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.scannerAvecTonWallet,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(l10n.scanneCeQrCodeAvec,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  const SizedBox(height: 16),
-                  SizedBox(width: 200, height: 200, child: QrImageView(data: uri, size: 200)),
-                  const SizedBox(height: 12),
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.annuler)),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
+      // Phone: the installed wallet opens (a choice when there are several). Web or nothing opened: a QR code.
+      await openWalletConnectLink(context, uri);
     } on EscrowException catch (e) {
       _showSnack(e.message, Colors.red, Icons.error);
     } catch (e) {

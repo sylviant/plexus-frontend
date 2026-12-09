@@ -45,6 +45,7 @@ class _EscrowBalancesCardState extends State<EscrowBalancesCard> {
 
   Future<void> _connect() async {
     final ok = await ensureEscrowWallet(
+      context: context,
       onMessage: _say,
       connectFirstText: l10n.connecteTonWalletDAbord,
       onConnected: () { if (mounted) _load(); },
@@ -67,7 +68,7 @@ class _EscrowBalancesCardState extends State<EscrowBalancesCard> {
   }
 
   Future<void> _withdraw(String kind) async {
-    if (!await ensureEscrowWallet(onMessage: _say, connectFirstText: l10n.connecteTonWalletDAbord)) return;
+    if (!await ensureEscrowWallet(context: context, onMessage: _say, connectFirstText: l10n.connecteTonWalletDAbord)) return;
     setState(() => _busy = kind);
     try {
       final s = EscrowSession.instance.service;
@@ -135,10 +136,10 @@ class _EscrowBalancesCardState extends State<EscrowBalancesCard> {
               padding: const EdgeInsets.all(8),
               child: _loading
                   ? const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
-                  : Text(EscrowSession.instance.address ?? '', style: TextStyle(color: sub, fontSize: 11)),
+                  : _walletRow(sub),
             )
           else ...[
-            Text(EscrowSession.instance.address ?? '', style: TextStyle(color: sub, fontSize: 11)),
+            _walletRow(sub),
             const SizedBox(height: 8),
             _row(l10n.escrowSalesEarnings, 'balance', _cents('balance') >= _cents('minWithdrawal') && _cents('balance') > 0),
             _row(l10n.escrowRefunds, 'refund', _cents('refund') > 0),
@@ -152,6 +153,27 @@ class _EscrowBalancesCardState extends State<EscrowBalancesCard> {
         ],
       ),
     );
+  }
+
+  /// The connected wallet's address, with a button to disconnect it (the next connect can pick another wallet).
+  Widget _walletRow(Color sub) {
+    return Row(children: [
+      Expanded(
+        child: Text(EscrowSession.instance.address ?? '',
+            style: TextStyle(color: sub, fontSize: 11), overflow: TextOverflow.ellipsis),
+      ),
+      TextButton.icon(
+        onPressed: _busy == null ? _disconnect : null,
+        icon: const Icon(Icons.link_off_rounded, size: 16),
+        label: Text(l10n.deconnecter, style: const TextStyle(fontSize: 12)),
+        style: TextButton.styleFrom(foregroundColor: Colors.redAccent, visualDensity: VisualDensity.compact),
+      ),
+    ]);
+  }
+
+  Future<void> _disconnect() async {
+    await EscrowSession.instance.disconnect();
+    if (mounted) setState(() => _account = null);
   }
 
   Widget _row(String label, String kind, bool canWithdraw) {

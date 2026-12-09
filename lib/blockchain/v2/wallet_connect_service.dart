@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:walletconnect_flutter_v2/walletconnect_flutter_v2.dart';
 
@@ -20,12 +22,16 @@ class WalletConnectService implements TxSender {
 
   Web3App? _app;
   SessionData? _session;
+  AppLifecycleListener? _lifecycle;
 
   /// Called once a wallet has connected on the right network.
   void Function()? onConnected;
 
   /// Called when the wallet disconnects.
   void Function()? onDisconnected;
+
+  /// Called when a pairing started by [startPairing] fails: the wallet rejected it, or connected on another network.
+  void Function(EscrowException error)? onPairingFailed;
 
   @override
   bool get isConnected => _session != null && address != null;
@@ -51,8 +57,29 @@ class WalletConnectService implements TxSender {
         description: 'PLEXUS marketplace',
         url: 'https://plexus.app',
         icons: ['https://plexus.app/icon.png'],
+        // after the user approves, wallets that support it open this link to return to Plexus (AndroidManifest.xml)
+        redirect: Redirect(native: 'plexus://wc'),
       ),
+      logLevel: kDebugMode ? LogLevel.info : LogLevel.nothing,
     );
+    if (kDebugMode) {
+      // debug builds: show the relay connection in the device log (adb logcat -s flutter)
+      final relay = app.core.relayClient;
+      debugPrint('[WC] relay connected=${relay.isConnected}');
+      relay.onRelayClientConnect.subscribe((_) => debugPrint('[WC] relay connect'));
+      relay.onRelayClientDisconnect.subscribe((_) => debugPrint('[WC] relay disconnect'));
+      relay.onRelayClientError.subscribe((e) => debugPrint('[WC] relay error: ${e?.error}'));
+    }
+    // While the wallet app is in front, Android may cut this app's network and the relay connection drops without
+    // retrying. The wallet's answer waits on the relay: reconnect when the user comes back so it is delivered.
+    _lifecycle ??= AppLifecycleListener(onResume: () {
+      final relay = _app?.core.relayClient;
+      if (relay == null || relay.isConnected) return;
+      if (kDebugMode) debugPrint('[WC] app resumed, reconnecting to relay');
+      relay.connect().catchError((Object e) {
+        if (kDebugMode) debugPrint('[WC] reconnect failed: $e');
+      });
+    });
     app.onSessionDelete.subscribe((_) {
       _session = null;
       onDisconnected?.call();
@@ -86,7 +113,9 @@ class WalletConnectService implements TxSender {
         ),
       },
     );
+    if (kDebugMode) debugPrint('[WC] pairing created, relay connected=${_app!.core.relayClient.isConnected}');
     unawaited(response.session.future.then((session) async {
+      if (kDebugMode) debugPrint('[WC] session approved by ${session.peer.metadata.name}');
       _session = session;
       if (address == null) {
         // the wallet connected, but not on our network
@@ -95,8 +124,12 @@ class WalletConnectService implements TxSender {
             'Your wallet connected to a different network. Switch it to ${config.chainName} and connect again.');
       }
       onConnected?.call();
-    }).catchError((Object _) {
+    }).catchError((Object e) {
+      if (kDebugMode) debugPrint('[WC] pairing failed: $e');
       _session = null;
+      onPairingFailed?.call(e is EscrowException
+          ? e
+          : const EscrowException('WALLET_REJECTED', 'The wallet did not connect. Try again from the wallet app.'));
     }));
     return response.uri?.toString();
   }
@@ -164,26 +197,4 @@ class WalletConnectService implements TxSender {
       } catch (_) {}
     }
   }
-
-  // ---- wallet apps installed on the phone, to open the connection request directly -----------
-  Future<List<Map<String, String>>> availableWallets(String uri) async {
-    final encoded = Uri.encodeComponent(uri);
-    final all = <Map<String, String>>[
-      {'name': 'MetaMask', 'deeplink': 'metamask://wc?uri=$encoded', 'icon': 'assets/wallets/metamask.png'},
-      {'name': 'Trust Wallet', 'deeplink': 'trust://wc?uri=$encoded', 'icon': 'assets/wallets/trust.png'},
-      {'name': 'Binance Web3', 'deeplink': 'bnc://app.binance.com/cedefi/wc?uri=$encoded', 'icon': 'assets/wallets/binance.png'},
-      {'name': 'Coinbase', 'deeplink': 'cbwallet://wc?uri=$encoded', 'icon': 'assets/wallets/coinbase.png'},
-      {'name': 'Rainbow', 'deeplink': 'rainbow://wc?uri=$encoded', 'icon': 'assets/wallets/rainbow.png'},
-      {'name': 'SafePal', 'deeplink': 'safepal://wc?uri=$encoded', 'icon': 'assets/wallets/safepal.png'},
-      {'name': 'OKX Wallet', 'deeplink': 'okex://main/wc?uri=$encoded', 'icon': 'assets/wallets/okx.png'},
-      {'name': 'Crypto.com', 'deeplink': 'cryptowallet://wc?uri=$encoded', 'icon': 'assets/wallets/cryptocom.png'},
-    ];
-    final installed = <Map<String, String>>[];
-    for (final w in all) {
-      if (await canLaunchUrl(Uri.parse(w['deeplink']!))) installed.add(w);
-    }
-    return installed;
-  }
-
-  Future<void> openWallet(String deeplink) => launchUrl(Uri.parse(deeplink), mode: LaunchMode.externalApplication);
 }
