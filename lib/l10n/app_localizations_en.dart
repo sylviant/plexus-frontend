@@ -1126,7 +1126,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invitezVosAmisGagnez => 'Invite your friends & Earn!';
 
   @override
-  String get partagezVotreCodeEtProfitez => 'Share your code and enjoy discounts on your transaction fees and earn commissions on your friends\' sales.';
+  String get partagezVotreCodeEtProfitez => 'Share your code: you earn 30% of the PLEXUS commission on your friends\' purchases, and they get 20% of it back as cashback once their order is delivered.';
 
   @override
   String get amisInvites => 'Friends invited';
@@ -1138,7 +1138,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get votreCodeUnique => 'Your unique code';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Join me on PLEXUS! Use my code: ${referralCode} to get discounts on your purchases. Download here: ${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Join me on PLEXUS! Use my code: ${referralCode} to get cashback on your purchases once they are delivered. Download here: ${shareLink}';
 
   @override
   String get lienDePartageCopie => 'Share link copied!';
@@ -1153,7 +1153,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeCopie => 'Code copied!';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => 'Savings made through referrals: ';
+  String get economiesRealiseesGraceAuParrainage => 'Cashback earned through referrals: ';
 
   @override
   String get supprimerLArticle => 'Delete item';
@@ -1444,7 +1444,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. TERMS AND CONDITIONS OF SALE';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- Secure Escrow payment.\n- 3% commission on sales.\n- The seller is responsible for delivery.\n';
+  String get paiementEscrowSecuriseCommissionDe => '- Secure Escrow payment.\n- 2% commission on the product price, paid by the seller (delivery excluded).\n- The seller is responsible for delivery.\n';
 
   @override
   String get t3Confidentialite => '3. PRIVACY';
@@ -1564,7 +1564,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expirationDuCode => 'Code expiration';
 
   @override
-  String get livreEnMaximum14Jours => 'Delivered within 14 days max';
+  String get livreEnMaximum14Jours => 'Shipped within 7 days or refunded';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1947,4 +1947,76 @@ class AppLocalizationsEn extends AppLocalizations {
     return '${count} items';
   }
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => 'Escrow balance (blockchain)';
+  @override
+  String get escrowConnectToSee => 'Connect your wallet to see what the escrow contract holds for you.';
+  @override
+  String get escrowConnectWallet => 'Connect wallet';
+  @override
+  String get escrowSalesEarnings => 'Sales earnings';
+  @override
+  String get escrowRefunds => 'Refunds';
+  @override
+  String get escrowRewards => 'Referral rewards and cashback';
+  @override
+  String escrowMinimumNote(String min) => 'Earnings and rewards: minimum ${min} USDT. Refunds: no minimum.';
+  @override
+  String get escrowRewardsNeedVerification => 'Rewards can be withdrawn once your identity is verified.';
+  @override
+  String get escrowWithdrawSent => 'Withdrawal sent. The USDT will reach your wallet in about a minute.';
+  @override
+  String get deliveryFeeChange => 'Delivery fee';
+  @override
+  String get deliveryFeeChangeHelp => 'Only once, before shipping. A lower fee is refunded to the buyer at once; a higher fee waits for the buyer\'s answer (5 days).';
+  @override
+  String get newDeliveryFeeUsdt => 'New delivery fee (USDT)';
+  @override
+  String get reasonLabel => 'Reason';
+  @override
+  String get sendLabel => 'Send';
+  @override
+  String get deliveryFeeWaitingBuyer => 'Waiting for the buyer';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => 'Delivery fee change: ${oldFee} → ${newFee} USDT';
+  @override
+  String get acceptLabel => 'Accept';
+  @override
+  String get declineRefundLabel => 'Decline (refund)';
+  @override
+  String get cancelOrderRefund => 'Cancel order (full refund)';
+  @override
+  String get cancelOrderConfirm => 'Cancel this order? The buyer gets a full refund.';
+  @override
+  String get transactionSent => 'Transaction sent. The order updates after confirmation.';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => 'Pay return postage (${amount} USDT)';
+  @override
+  String get returnPayPostageHelp => 'PLEXUS approved a return. Your escrow earnings are used first, then your wallet. If it is not paid in time, the buyer is refunded.';
+  @override
+  String get returnWaitingPostage => 'Waiting for the seller to pay the return postage';
+  @override
+  String get returnShipItem => 'Ship the return';
+  @override
+  String get returnShipHelp => 'Send the item back and enter the tracking number. You are refunded once the seller confirms it arrived.';
+  @override
+  String get trackingNumberRequired => 'Tracking number';
+  @override
+  String get returnWaitingBuyer => 'Waiting for the buyer to send the item back';
+  @override
+  String get returnItemReceived => 'Item received';
+  @override
+  String get returnConfirmHelp => 'Confirm that the item came back as expected. The contract then refunds the buyer.';
+  @override
+  String get returnContest => 'Contest the return';
+  @override
+  String get returnContestHelp => 'Is the returned item not what was sent? Explain why: PLEXUS will decide.';
+  @override
+  String get returnWaitingSeller => 'Return sent, waiting for the seller';
+  @override
+  String returnNextStepBefore(String date) => 'Return: next step before ${date}';
 }

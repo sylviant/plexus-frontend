@@ -694,6 +694,40 @@ abstract class AppLocalizations {
   String categoriesCount(int count);
   String favoritesCount(int count);
   String itemsCount(int count);
+  String get escrowBalancesTitle;
+  String get escrowConnectToSee;
+  String get escrowConnectWallet;
+  String get escrowSalesEarnings;
+  String get escrowRefunds;
+  String get escrowRewards;
+  String escrowMinimumNote(String min);
+  String get escrowRewardsNeedVerification;
+  String get escrowWithdrawSent;
+  String get deliveryFeeChange;
+  String get deliveryFeeChangeHelp;
+  String get newDeliveryFeeUsdt;
+  String get reasonLabel;
+  String get sendLabel;
+  String get deliveryFeeWaitingBuyer;
+  String deliveryFeeProposal(String oldFee, String newFee);
+  String get acceptLabel;
+  String get declineRefundLabel;
+  String get cancelOrderRefund;
+  String get cancelOrderConfirm;
+  String get transactionSent;
+  String returnPayPostage(String amount);
+  String get returnPayPostageHelp;
+  String get returnWaitingPostage;
+  String get returnShipItem;
+  String get returnShipHelp;
+  String get trackingNumberRequired;
+  String get returnWaitingBuyer;
+  String get returnItemReceived;
+  String get returnConfirmHelp;
+  String get returnContest;
+  String get returnContestHelp;
+  String get returnWaitingSeller;
+  String returnNextStepBefore(String date);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

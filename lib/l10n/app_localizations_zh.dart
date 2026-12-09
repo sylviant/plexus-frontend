@@ -1126,7 +1126,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invitezVosAmisGagnez => '邀请好友，赚取奖励！';
 
   @override
-  String get partagezVotreCodeEtProfitez => '分享您的邀请码，享受交易手续费折扣，并从好友的销售中赚取佣金。';
+  String get partagezVotreCodeEtProfitez => '分享您的邀请码：好友购物时，您可获得 PLEXUS 佣金的 30%，好友在订单送达后可获得佣金的 20% 作为返现。';
 
   @override
   String get amisInvites => '已邀请好友';
@@ -1138,7 +1138,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get votreCodeUnique => '您的专属邀请码';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => '快来 PLEXUS 找我！使用我的邀请码：${referralCode}，购物即可享受折扣。点此下载：${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => '快来 PLEXUS 找我！使用我的邀请码：${referralCode}，订单送达后即可获得返现。点此下载：${shareLink}';
 
   @override
   String get lienDePartageCopie => '分享链接已复制！';
@@ -1153,7 +1153,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codeCopie => '邀请码已复制！';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => '通过推荐节省： ';
+  String get economiesRealiseesGraceAuParrainage => '通过推荐获得的返现： ';
 
   @override
   String get supprimerLArticle => '删除商品';
@@ -1444,7 +1444,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. 一般销售条款';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- Escrow 安全支付。\n- 销售佣金 3%。\n- 由卖家负责配送。\n';
+  String get paiementEscrowSecuriseCommissionDe => '- Escrow 安全支付。\n- 按商品价格收取 2% 佣金，由卖家承担（不含运费）。\n- 由卖家负责配送。\n';
 
   @override
   String get t3Confidentialite => '3. 隐私政策';
@@ -1564,7 +1564,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get expirationDuCode => '验证码有效期';
 
   @override
-  String get livreEnMaximum14Jours => '最长 14 天送达';
+  String get livreEnMaximum14Jours => '7 天内发货，否则退款';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1938,4 +1938,76 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String itemsCount(int count) => '${count}件商品';
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => '托管余额（区块链）';
+  @override
+  String get escrowConnectToSee => '连接钱包，查看托管合约为您保管的金额。';
+  @override
+  String get escrowConnectWallet => '连接钱包';
+  @override
+  String get escrowSalesEarnings => '销售收入';
+  @override
+  String get escrowRefunds => '退款';
+  @override
+  String get escrowRewards => '推荐奖励和返现';
+  @override
+  String escrowMinimumNote(String min) => '收入和奖励：最低 ${min} USDT。退款：无最低金额。';
+  @override
+  String get escrowRewardsNeedVerification => '身份验证通过后即可提取奖励。';
+  @override
+  String get escrowWithdrawSent => '提款已发送，USDT 约一分钟后到达您的钱包。';
+  @override
+  String get deliveryFeeChange => '运费';
+  @override
+  String get deliveryFeeChangeHelp => '发货前仅可修改一次。降低的部分立即退还给买家；提高则需等待买家答复（5 天）。';
+  @override
+  String get newDeliveryFeeUsdt => '新运费（USDT）';
+  @override
+  String get reasonLabel => '原因';
+  @override
+  String get sendLabel => '发送';
+  @override
+  String get deliveryFeeWaitingBuyer => '等待买家答复';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => '运费变更：${oldFee} → ${newFee} USDT';
+  @override
+  String get acceptLabel => '接受';
+  @override
+  String get declineRefundLabel => '拒绝（退款）';
+  @override
+  String get cancelOrderRefund => '取消订单（全额退款）';
+  @override
+  String get cancelOrderConfirm => '取消此订单？买家将获得全额退款。';
+  @override
+  String get transactionSent => '交易已发送，确认后订单将更新。';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => '支付退货运费（${amount} USDT）';
+  @override
+  String get returnPayPostageHelp => 'PLEXUS 已批准退货。先使用您在托管中的收入，不足部分从钱包支付。未按时支付，买家将获得退款。';
+  @override
+  String get returnWaitingPostage => '等待卖家支付退货运费';
+  @override
+  String get returnShipItem => '寄回商品';
+  @override
+  String get returnShipHelp => '请寄回商品并填写运单号。卖家确认收到后即为您退款。';
+  @override
+  String get trackingNumberRequired => '运单号';
+  @override
+  String get returnWaitingBuyer => '等待买家寄回商品';
+  @override
+  String get returnItemReceived => '已收到商品';
+  @override
+  String get returnConfirmHelp => '请确认商品已按预期退回，合约随后将为买家退款。';
+  @override
+  String get returnContest => '对退货提出异议';
+  @override
+  String get returnContestHelp => '退回的商品与发出的不符？请说明原因，由 PLEXUS 裁定。';
+  @override
+  String get returnWaitingSeller => '已寄回，等待卖家确认';
+  @override
+  String returnNextStepBefore(String date) => '退货：请在 ${date} 前完成下一步';
 }

@@ -6,6 +6,7 @@ import 'package:plexus/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:plexus/core/api_config.dart';
 import 'package:plexus/l10n/l10n.dart';
+import 'package:plexus/presentation/widgets/escrow_balances_card.dart';
 
 class PaymentMethodsScreen extends StatefulWidget {
   const PaymentMethodsScreen({super.key});
@@ -383,6 +384,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   children: [
                     // ── Balance Card ─────────────────────────────────────
                     _buildBalanceCard(),
+                    const SizedBox(height: 16),
+                    // New orders: earnings, refunds and rewards are held by the escrow contract, withdrawn from the wallet.
+                    const EscrowBalancesCard(background: _surface, textColor: _textPri),
                     const SizedBox(height: 36),
 
                     // ── Wallets Section ──────────────────────────────────

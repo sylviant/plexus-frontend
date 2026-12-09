@@ -1126,7 +1126,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get invitezVosAmisGagnez => '友達を招待して報酬をゲット！';
 
   @override
-  String get partagezVotreCodeEtProfitez => 'コードをシェアして、取引手数料の割引や、友達の売上に対するコミッションを受け取りましょう。';
+  String get partagezVotreCodeEtProfitez => 'コードをシェアしましょう。友達の購入に対するPLEXUS手数料の30%があなたに、20%が注文の配達後に友達へキャッシュバックとして還元されます。';
 
   @override
   String get amisInvites => '招待した友達';
@@ -1138,7 +1138,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get votreCodeUnique => 'あなたの専用コード';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'PLEXUSに参加しよう！私のコード ${referralCode} を使うと、お買い物が割引になります。ダウンロードはこちら：${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'PLEXUSに参加しよう！私のコード ${referralCode} を使うと、商品の配達後にキャッシュバックが受け取れます。ダウンロードはこちら：${shareLink}';
 
   @override
   String get lienDePartageCopie => '共有リンクをコピーしました！';
@@ -1153,7 +1153,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get codeCopie => 'コードをコピーしました！';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => '紹介による節約額： ';
+  String get economiesRealiseesGraceAuParrainage => '紹介によるキャッシュバック： ';
 
   @override
   String get supprimerLArticle => '商品を削除';
@@ -1444,7 +1444,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. 販売条件（CGV）';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- Escrowによる安全なお支払い。\n- 売上に対して3%のコミッション。\n- 配送は出品者の責任です。\n';
+  String get paiementEscrowSecuriseCommissionDe => '- Escrowによる安全なお支払い。\n- 商品価格に対して2%の手数料（出品者負担、送料は対象外）。\n- 配送は出品者の責任です。\n';
 
   @override
   String get t3Confidentialite => '3. プライバシー';
@@ -1564,7 +1564,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get expirationDuCode => 'コードの有効期限';
 
   @override
-  String get livreEnMaximum14Jours => '最長14日でお届け';
+  String get livreEnMaximum14Jours => '7日以内に発送、または返金';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1938,4 +1938,76 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String itemsCount(int count) => '${count}点';
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => 'エスクロー残高（ブロックチェーン）';
+  @override
+  String get escrowConnectToSee => 'ウォレットを接続すると、エスクロー契約があなたのために保管している金額を確認できます。';
+  @override
+  String get escrowConnectWallet => 'ウォレットを接続';
+  @override
+  String get escrowSalesEarnings => '販売収益';
+  @override
+  String get escrowRefunds => '返金';
+  @override
+  String get escrowRewards => '紹介報酬とキャッシュバック';
+  @override
+  String escrowMinimumNote(String min) => '収益と報酬：最低 ${min} USDT。返金：最低額なし。';
+  @override
+  String get escrowRewardsNeedVerification => '報酬は本人確認の完了後に引き出せます。';
+  @override
+  String get escrowWithdrawSent => '出金を送信しました。約1分でUSDTがウォレットに届きます。';
+  @override
+  String get deliveryFeeChange => '送料';
+  @override
+  String get deliveryFeeChangeHelp => '発送前に1回だけ変更できます。値下げ分はすぐに購入者へ返金され、値上げは購入者の回答を待ちます（5日間）。';
+  @override
+  String get newDeliveryFeeUsdt => '新しい送料（USDT）';
+  @override
+  String get reasonLabel => '理由';
+  @override
+  String get sendLabel => '送信';
+  @override
+  String get deliveryFeeWaitingBuyer => '購入者の回答待ち';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => '送料の変更：${oldFee} → ${newFee} USDT';
+  @override
+  String get acceptLabel => '承認';
+  @override
+  String get declineRefundLabel => '拒否（返金）';
+  @override
+  String get cancelOrderRefund => '注文をキャンセル（全額返金）';
+  @override
+  String get cancelOrderConfirm => 'この注文をキャンセルしますか？購入者には全額返金されます。';
+  @override
+  String get transactionSent => 'トランザクションを送信しました。確認後に注文が更新されます。';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => '返品送料を支払う（${amount} USDT）';
+  @override
+  String get returnPayPostageHelp => 'PLEXUSが返品を承認しました。エスクローの収益から先に使われ、不足分はウォレットから支払われます。期限内に支払わないと購入者に返金されます。';
+  @override
+  String get returnWaitingPostage => '出品者の返品送料の支払い待ち';
+  @override
+  String get returnShipItem => '返品を発送';
+  @override
+  String get returnShipHelp => '商品を返送し、追跡番号を入力してください。出品者が受け取りを確認すると返金されます。';
+  @override
+  String get trackingNumberRequired => '追跡番号';
+  @override
+  String get returnWaitingBuyer => '購入者の返送待ち';
+  @override
+  String get returnItemReceived => '商品を受け取った';
+  @override
+  String get returnConfirmHelp => '商品が問題なく戻ったことを確認してください。その後、契約が購入者に返金します。';
+  @override
+  String get returnContest => '返品に異議を申し立てる';
+  @override
+  String get returnContestHelp => '返送された商品が発送したものと違いますか？理由を説明してください。PLEXUSが判断します。';
+  @override
+  String get returnWaitingSeller => '返送済み、出品者の確認待ち';
+  @override
+  String returnNextStepBefore(String date) => '返品：次の手続きは ${date} まで';
 }

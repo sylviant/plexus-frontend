@@ -109,11 +109,290 @@ class _AdminDashboardState extends State<AdminDashboard> {
     } catch (e) { debugPrint(e.toString()); }
   }
 
+  // Escrow orders: the server sends the decision to the contract (testnet owner key) and answers with the
+  // transaction hash, or answers 202 with the transaction to sign in the Safe. The order status follows the contract.
   Future<void> _resolveDispute(String id, String action) async {
     try {
       final res = await http.post(Uri.parse('${AdminConfig.baseUrl}/admin/disputes/$id/resolve'), headers: _headers, body: json.encode({'action': action}));
-      if (res.statusCode == 200) _fetchData();
+      _showChainResult(res);
+      if (res.statusCode == 200 || res.statusCode == 202) _fetchData();
     } catch (e) { debugPrint(e.toString()); }
+  }
+
+  // ── Returns (escrow orders) ───────────────────────────────────────────────
+  // approveReturn: the reason decides who pays the return postage. The buyer pays it for "changed mind" (cost 0 here);
+  // otherwise the seller funds the amount entered (at most the product price) and the buyer is refunded once the
+  // seller confirms the item came back.
+  static const Map<String, String> _returnReasons = {
+    'NOT_AS_DESCRIBED': 'Non conforme à la description',
+    'WRONG_ITEM': 'Mauvais article',
+    'DAMAGED_IN_TRANSIT': 'Endommagé pendant le transport',
+    'DEFECTIVE': 'Défectueux',
+    'CHANGED_MIND': "Changement d'avis (frais de retour à la charge de l'acheteur)",
+  };
+
+  int? _toCents(String text) {
+    final v = double.tryParse(text.trim().replaceAll(',', '.'));
+    if (v == null || v < 0) return null;
+    return (v * 100).round();
+  }
+
+  Future<void> _showReturnDialog(String disputeId) async {
+    String reason = 'NOT_AS_DESCRIBED';
+    final costCtrl = TextEditingController(text: '0');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        final sellerPays = reason != 'CHANGED_MIND';
+        return AlertDialog(
+          title: const Text("Approuver un retour"),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              DropdownButtonFormField<String>(
+                initialValue: reason,
+                decoration: const InputDecoration(labelText: 'Motif du retour'),
+                items: _returnReasons.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                onChanged: (v) => setD(() { reason = v ?? reason; if (reason == 'CHANGED_MIND') costCtrl.text = '0'; }),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: costCtrl,
+                enabled: sellerPays,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Frais de retour payés par le vendeur (USDT)',
+                  helperText: sellerPays
+                      ? 'Le vendeur dépose ce montant sous 3 jours, sinon l\'acheteur est remboursé. 0 = aucun frais.'
+                      : 'Changement d\'avis : l\'acheteur paie lui-même le renvoi.',
+                  helperMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                sellerPays
+                    ? "Après réception du colis par le vendeur : produit + livraison remboursés à l'acheteur."
+                    : "Après réception du colis par le vendeur : produit remboursé, livraison gardée par le vendeur.",
+                style: const TextStyle(fontSize: 12),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULER')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('APPROUVER LE RETOUR')),
+          ],
+        );
+      }),
+    );
+    if (ok != true) return;
+    final cents = reason == 'CHANGED_MIND' ? 0 : _toCents(costCtrl.text);
+    if (cents == null) return _showMessage('Montant invalide.');
+    try {
+      final res = await http.post(
+        Uri.parse('${AdminConfig.baseUrl}/admin/disputes/$disputeId/return'),
+        headers: _headers,
+        body: json.encode({'reason': reason, 'returnShippingCostCents': cents}),
+      );
+      _showChainResult(res);
+      if (res.statusCode == 200 || res.statusCode == 202) _fetchData();
+    } catch (e) { debugPrint(e.toString()); }
+  }
+
+  // resolveWrongAddress: final. The cost entered goes from the buyer's product refund to the seller, who also keeps
+  // the delivery fee.
+  Future<void> _showWrongAddressDialog(String disputeId) async {
+    final costCtrl = TextEditingController(text: '0');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Mauvaise adresse de livraison"),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text(
+              "L'acheteur a donné une mauvaise adresse. Décision définitive : le vendeur garde la livraison et reçoit "
+              "le coût du retour ; l'acheteur est remboursé du reste du prix du produit.",
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: costCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Coût du retour pour le vendeur (USDT)'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULER')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('VALIDER')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final cents = _toCents(costCtrl.text);
+    if (cents == null) return _showMessage('Montant invalide.');
+    try {
+      final res = await http.post(
+        Uri.parse('${AdminConfig.baseUrl}/admin/disputes/$disputeId/wrong-address'),
+        headers: _headers,
+        body: json.encode({'returnCostCents': cents}),
+      );
+      _showChainResult(res);
+      if (res.statusCode == 200 || res.statusCode == 202) _fetchData();
+    } catch (e) { debugPrint(e.toString()); }
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // The contract allows one 14-day extension of the decision window.
+  Future<void> _extendDispute(String orderId) async {
+    try {
+      final res = await http.post(Uri.parse('${AdminConfig.baseUrl}/escrow/admin/orders/$orderId/extend-dispute'), headers: _headers);
+      _showChainResult(res);
+    } catch (e) { debugPrint(e.toString()); }
+  }
+
+  // ── Identity check for reward withdrawals ──────────────────────────────────
+  // The contract only lets a wallet withdraw referral rewards / cashback after the operator marks it verified
+  // (setVerified). The server sends that transaction with the operator key.
+  static final RegExp _evmAddress = RegExp(r'^0x[a-fA-F0-9]{40}$');
+
+  Future<void> _showVerifyWalletDialog(Map<String, dynamic> user) async {
+    List<String> wallets = [];
+    try {
+      final res = await http.get(Uri.parse('${AdminConfig.baseUrl}/users/${user['_id']}/wallets'), headers: _headers);
+      if (res.statusCode == 200) {
+        wallets = (json.decode(res.body) as List)
+            .map((w) => (w['address'] ?? '').toString().trim())
+            .where(_evmAddress.hasMatch)
+            .toSet()
+            .toList();
+      }
+    } catch (e) { debugPrint(e.toString()); }
+    if (!mounted) return;
+
+    final addressCtrl = TextEditingController(text: wallets.isNotEmpty ? wallets.last : '');
+    bool? verified; // null = not checked yet
+    String? rewards;
+    bool busy = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        final address = addressCtrl.text.trim();
+        final valid = _evmAddress.hasMatch(address);
+
+        Future<void> check() async {
+          if (!valid) return;
+          setD(() => busy = true);
+          try {
+            final res = await http.get(Uri.parse('${AdminConfig.baseUrl}/escrow/accounts/$address'), headers: _headers);
+            if (res.statusCode == 200) {
+              final body = json.decode(res.body);
+              verified = body['verified'] == true;
+              rewards = ((body['rewards']?['cents'] ?? 0) / 100).toStringAsFixed(2);
+            } else {
+              verified = null;
+              rewards = null;
+            }
+          } catch (e) { debugPrint(e.toString()); }
+          setD(() => busy = false);
+        }
+
+        Future<void> setVerified(bool value) async {
+          setD(() => busy = true);
+          try {
+            final res = await http.post(
+              Uri.parse('${AdminConfig.baseUrl}/escrow/admin/wallets/$address/verified'),
+              headers: _headers,
+              body: json.encode({'verified': value}),
+            );
+            if (res.statusCode == 200) verified = value;
+            _showChainResult(res);
+          } catch (e) { debugPrint(e.toString()); }
+          setD(() => busy = false);
+        }
+
+        return AlertDialog(
+          title: Text("Vérifier le wallet de ${user['name'] ?? user['email'] ?? ''}"),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text(
+                "À faire seulement après avoir contrôlé l'identité de l'utilisateur. "
+                "Le wallet pourra alors retirer ses récompenses de parrainage et son cashback du contrat escrow.",
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              if (wallets.isNotEmpty) ...[
+                const Text("Wallets BSC enregistrés :", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ...wallets.map((w) => InkWell(
+                      onTap: () => setD(() { addressCtrl.text = w; verified = null; rewards = null; }),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(w, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: w == address ? Colors.indigo : Colors.black87)),
+                      ),
+                    )),
+                const SizedBox(height: 8),
+              ] else
+                const Text("Aucun wallet BSC enregistré : collez l'adresse.", style: TextStyle(fontSize: 12, color: Colors.orange)),
+              TextField(
+                controller: addressCtrl,
+                decoration: const InputDecoration(labelText: 'Adresse du wallet (0x…)'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                onChanged: (_) => setD(() { verified = null; rewards = null; }),
+              ),
+              const SizedBox(height: 12),
+              if (busy) const LinearProgressIndicator()
+              else if (verified != null)
+                Text(
+                  "${verified! ? '✅ Vérifié' : '⛔ Non vérifié'} sur le contrat · récompenses en attente : $rewards USDT",
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('FERMER')),
+            OutlinedButton(onPressed: valid && !busy ? check : null, child: const Text('VOIR LE STATUT')),
+            if (verified == true)
+              ElevatedButton(
+                onPressed: valid && !busy ? () => setVerified(false) : null,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                child: const Text('RETIRER LA VÉRIFICATION'),
+              )
+            else
+              ElevatedButton(
+                onPressed: valid && !busy ? () => setVerified(true) : null,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                child: const Text('VÉRIFIER'),
+              ),
+          ],
+        );
+      }),
+    );
+  }
+
+  void _showChainResult(http.Response res) {
+    if (!mounted) return;
+    Map<String, dynamic> body = {};
+    try { body = Map<String, dynamic>.from(json.decode(res.body) as Map); } catch (_) {}
+    final safe = body['safeTransaction'] as Map?;
+    final text = safe != null
+        ? "À signer dans le Safe du propriétaire du contrat :\n\nTo: ${safe['to']}\nValue: 0\nData: ${safe['data']}"
+        : body['txHash'] != null
+            ? "Transaction envoyée au contrat :\n${body['txHash']}\n\nLe statut de la commande se met à jour après confirmation."
+            : (body['msg'] ?? body['error'] ?? 'Erreur ${res.statusCode}').toString();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(res.statusCode < 300 ? 'Contrat escrow' : 'Refusé'),
+        content: SelectableText(text),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
   }
 
   Future<void> _deleteItem(String type, String id) async {
@@ -530,7 +809,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
           DataCell(Text(u['name'] ?? '')),
           DataCell(Text(u['email'] ?? '')),
           DataCell(Text(u['role']?.toUpperCase() ?? '')),
-          DataCell(IconButton(icon: const Icon(Icons.delete_forever, color: Colors.red), onPressed: () => _deleteItem('users', u['_id']))),
+          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Vérifier le wallet (retrait des récompenses escrow)',
+              icon: const Icon(Icons.verified_user_outlined, color: Colors.indigo),
+              onPressed: () => _showVerifyWalletDialog(u),
+            ),
+            IconButton(icon: const Icon(Icons.delete_forever, color: Colors.red), onPressed: () => _deleteItem('users', u['_id'])),
+          ])),
         ])).toList(),
       ),
     );
@@ -549,12 +835,38 @@ class _AdminDashboardState extends State<AdminDashboard> {
           child: Column(children: [
             Text("Commande #${d['orderId']?.toString().substring(0, 8)}"),
             Text("Motif: ${d['reason'] ?? d['motif'] ?? ''}", style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text("Statut: ${d['status'] ?? ''}"),
             const SizedBox(height: 15),
-            Row(children: [
+            if (d['status'] == 'OPEN') Row(children: [
               ElevatedButton(onPressed: () => _resolveDispute(d['_id'], 'REFUND'),     style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),child: const Text("REMBOURSER CLIENT")),
               const SizedBox(width: 15),
               ElevatedButton(onPressed: () => _resolveDispute(d['_id'], 'PAY_SELLER'), style: ElevatedButton.styleFrom(backgroundColor: Colors.green), child: const Text("PAYER VENDEUR")),
+              const SizedBox(width: 15),
+              OutlinedButton(onPressed: () => _extendDispute(d['orderId'].toString()), child: const Text("PROLONGER 14 J (escrow)")),
             ]),
+            if (d['status'] == 'OPEN') ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                ElevatedButton.icon(
+                  onPressed: () => _showReturnDialog(d['_id'].toString()),
+                  icon: const Icon(Icons.assignment_return_outlined, size: 18),
+                  label: const Text("APPROUVER UN RETOUR (escrow)"),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo, foregroundColor: Colors.white),
+                ),
+                const SizedBox(width: 15),
+                OutlinedButton.icon(
+                  onPressed: () => _showWrongAddressDialog(d['_id'].toString()),
+                  icon: const Icon(Icons.wrong_location_outlined, size: 18),
+                  label: const Text("MAUVAISE ADRESSE (escrow)"),
+                ),
+              ]),
+            ],
+            if (d['status'] == 'RETURN_APPROVED')
+              const Text(
+                "Retour approuvé : le contrat suit le renvoi du colis (frais de retour, envoi, réception). "
+                "Si le vendeur conteste le colis reçu, le litige revient ici.",
+                style: TextStyle(fontSize: 12, color: Colors.indigo),
+              ),
           ]),
         )),
     ]);

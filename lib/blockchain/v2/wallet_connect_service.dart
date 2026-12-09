@@ -74,8 +74,11 @@ class WalletConnectService implements TxSender {
       onConnected?.call();
       return null;
     }
+    // Optional, not required: many wallets refuse a session that *requires* BNB Testnet
+    // ("Some of the required chains are not supported yet"). When the wallet connects without
+    // our chain, [address] stays null and the user gets a clear WRONG_CHAIN message below.
     final response = await _app!.connect(
-      requiredNamespaces: {
+      optionalNamespaces: {
         'eip155': RequiredNamespace(
           chains: [config.caip2],
           methods: const ['eth_sendTransaction', 'personal_sign'],

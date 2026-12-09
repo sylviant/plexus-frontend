@@ -1126,7 +1126,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invitezVosAmisGagnez => 'Laden Sie Freunde ein & verdienen Sie!';
 
   @override
-  String get partagezVotreCodeEtProfitez => 'Teilen Sie Ihren Code und profitieren Sie von Rabatten auf Ihre Transaktionsgebühren und verdienen Sie Provisionen auf die Verkäufe Ihrer Freunde.';
+  String get partagezVotreCodeEtProfitez => 'Teilen Sie Ihren Code: Sie erhalten 30 % der PLEXUS-Provision auf die Einkäufe Ihrer Freunde, und diese bekommen 20 % davon als Cashback, sobald ihre Bestellung geliefert ist.';
 
   @override
   String get amisInvites => 'Eingeladene Freunde';
@@ -1138,7 +1138,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get votreCodeUnique => 'Ihr persönlicher Code';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Komm zu PLEXUS! Nutze meinen Code: ${referralCode}, um Rabatte auf deine Einkäufe zu erhalten. Hier herunterladen: ${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Komm zu PLEXUS! Nutze meinen Code: ${referralCode}, um Cashback auf deine Einkäufe zu erhalten, sobald sie geliefert sind. Hier herunterladen: ${shareLink}';
 
   @override
   String get lienDePartageCopie => 'Freigabelink kopiert!';
@@ -1153,7 +1153,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get codeCopie => 'Code kopiert!';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => 'Dank Empfehlungen gesparter Betrag: ';
+  String get economiesRealiseesGraceAuParrainage => 'Dank Empfehlungen erhaltenes Cashback: ';
 
   @override
   String get supprimerLArticle => 'Artikel löschen';
@@ -1444,7 +1444,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. ALLGEMEINE GESCHÄFTSBEDINGUNGEN (AGB)';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- Sichere Escrow-Zahlung.\n- 3% Provision auf Verkäufe.\n- Der Verkäufer ist für die Lieferung verantwortlich.\n';
+  String get paiementEscrowSecuriseCommissionDe => '- Sichere Escrow-Zahlung.\n- 2% Provision auf den Produktpreis, vom Verkäufer getragen (ohne Lieferkosten).\n- Der Verkäufer ist für die Lieferung verantwortlich.\n';
 
   @override
   String get t3Confidentialite => '3. DATENSCHUTZ';
@@ -1564,7 +1564,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get expirationDuCode => 'Ablauf des Codes';
 
   @override
-  String get livreEnMaximum14Jours => 'Lieferung in maximal 14 Tagen';
+  String get livreEnMaximum14Jours => 'Versand innerhalb von 7 Tagen oder Geld zurück';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1947,4 +1947,76 @@ class AppLocalizationsDe extends AppLocalizations {
     return '${count} Artikel';
   }
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => 'Escrow-Guthaben (Blockchain)';
+  @override
+  String get escrowConnectToSee => 'Verbinden Sie Ihr Wallet, um zu sehen, was der Escrow-Vertrag für Sie hält.';
+  @override
+  String get escrowConnectWallet => 'Wallet verbinden';
+  @override
+  String get escrowSalesEarnings => 'Verkaufserlöse';
+  @override
+  String get escrowRefunds => 'Rückerstattungen';
+  @override
+  String get escrowRewards => 'Empfehlungsprämien und Cashback';
+  @override
+  String escrowMinimumNote(String min) => 'Erlöse und Prämien: mindestens ${min} USDT. Rückerstattungen: kein Minimum.';
+  @override
+  String get escrowRewardsNeedVerification => 'Prämien können ausgezahlt werden, sobald Ihre Identität geprüft ist.';
+  @override
+  String get escrowWithdrawSent => 'Auszahlung gesendet. Die USDT sind in etwa einer Minute in Ihrem Wallet.';
+  @override
+  String get deliveryFeeChange => 'Liefergebühr';
+  @override
+  String get deliveryFeeChangeHelp => 'Nur einmal, vor dem Versand. Eine Senkung wird dem Käufer sofort erstattet; eine Erhöhung wartet auf seine Antwort (5 Tage).';
+  @override
+  String get newDeliveryFeeUsdt => 'Neue Liefergebühr (USDT)';
+  @override
+  String get reasonLabel => 'Grund';
+  @override
+  String get sendLabel => 'Senden';
+  @override
+  String get deliveryFeeWaitingBuyer => 'Warten auf den Käufer';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => 'Liefergebühr: ${oldFee} → ${newFee} USDT';
+  @override
+  String get acceptLabel => 'Annehmen';
+  @override
+  String get declineRefundLabel => 'Ablehnen (Erstattung)';
+  @override
+  String get cancelOrderRefund => 'Bestellung stornieren (volle Erstattung)';
+  @override
+  String get cancelOrderConfirm => 'Diese Bestellung stornieren? Der Käufer erhält eine volle Erstattung.';
+  @override
+  String get transactionSent => 'Transaktion gesendet. Die Bestellung wird nach der Bestätigung aktualisiert.';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => 'Rücksendung bezahlen (${amount} USDT)';
+  @override
+  String get returnPayPostageHelp => 'PLEXUS hat eine Rücksendung genehmigt. Zuerst wird Ihr Escrow-Guthaben verwendet, dann Ihr Wallet. Ohne rechtzeitige Zahlung wird der Käufer erstattet.';
+  @override
+  String get returnWaitingPostage => 'Warten, bis der Verkäufer die Rücksendung bezahlt';
+  @override
+  String get returnShipItem => 'Rücksendung verschicken';
+  @override
+  String get returnShipHelp => 'Senden Sie den Artikel zurück und geben Sie die Sendungsnummer ein. Sie werden erstattet, sobald der Verkäufer den Eingang bestätigt.';
+  @override
+  String get trackingNumberRequired => 'Sendungsnummer';
+  @override
+  String get returnWaitingBuyer => 'Warten auf die Rücksendung des Käufers';
+  @override
+  String get returnItemReceived => 'Artikel erhalten';
+  @override
+  String get returnConfirmHelp => 'Bestätigen Sie, dass der Artikel wie erwartet zurückkam. Der Vertrag erstattet dann den Käufer.';
+  @override
+  String get returnContest => 'Rücksendung beanstanden';
+  @override
+  String get returnContestHelp => 'Ist der zurückgesandte Artikel nicht der verschickte? Erklären Sie warum: PLEXUS entscheidet.';
+  @override
+  String get returnWaitingSeller => 'Rücksendung verschickt, warten auf den Verkäufer';
+  @override
+  String returnNextStepBefore(String date) => 'Rücksendung: nächster Schritt bis ${date}';
 }

@@ -197,17 +197,10 @@ packages:
     dependency: "direct main"
     description:
       name: cupertino_ui
-<<<<<<< HEAD
       sha256: c3eaf7f5bdfee36deb0b14a4cbf7602f1b6b8d8b8576b81f38fc08c25881c94c
       url: "https://pub.dev"
     source: hosted
     version: "1.1.7"
-=======
-      sha256: "1fa3c6bf0925e96c7235ab4f1a6c701cc07e3c7abe13aa4e3d1219e651586615"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.1"
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
   dash_chat_2:
     dependency: "direct main"
     description:
@@ -936,17 +929,10 @@ packages:
     dependency: "direct main"
     description:
       name: material_ui
-<<<<<<< HEAD
       sha256: a6b19012df437a356cbc01f8ea22a105e07194c47c9a6009da0032a0ce35c4ab
       url: "https://pub.dev"
     source: hosted
     version: "1.11.1"
-=======
-      sha256: "47b4acbb50683230000996cedd2a5ea511c2106c818db8ee28155ba0f0e26063"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.1"
->>>>>>> 68d7b98 (phase 1 & phase 4 final)
   meta:
     dependency: transitive
     description:

@@ -120,6 +120,55 @@ class EscrowV2Service {
   Future<String> proposeDeliveryAdjustment(String orderRef, BigInt newDelivery, String reason) =>
       _act(calldata.proposeDeliveryAdjustment(orderRef, newDelivery, EscrowV2Calldata.hashText(reason)));
 
+  // ---- returns (after the PLEXUS owner approved one on a dispute)
+
+  /// Seller funds the return postage. The contract uses the seller's escrow earnings first and pulls the rest from
+  /// the wallet, so the wallet approves at most the whole postage.
+  Future<String> fundReturnPostageForOrder(String orderRef) async {
+    final seller = _connectedWallet();
+    final o = await _returnOrder(orderRef, status: OrderInfo.returnApproved, wallet: seller, isSeller: true);
+    if (o.returnFunded || o.returnCost == BigInt.zero) {
+      throw const EscrowException('ALREADY_FUNDED', 'The return postage is already paid.');
+    }
+    if (await reader.allowance(seller, config.escrowAddress) < o.returnCost) {
+      await _send(config.tokenAddress, calldata.approve(config.escrowAddress, o.returnCost));
+      await _waitForAllowance(seller, o.returnCost);
+    }
+    return _act(calldata.fundReturnPostage(orderRef));
+  }
+
+  /// Buyer records the return shipment (dated after the original shipment and not in the future).
+  Future<String> markReturnShipped(String orderRef, {required String carrier, required String tracking, String proof = '', int? shippedAt}) async {
+    final buyer = _connectedWallet();
+    final o = await _returnOrder(orderRef, status: OrderInfo.returnApproved, wallet: buyer, isSeller: false);
+    if (!o.returnFunded) throw const EscrowException('NOT_FUNDED', 'The seller has not paid the return postage yet.');
+    if (tracking.trim().isEmpty) throw const EscrowException('NO_TRACKING', 'Enter the tracking number of the return.');
+    final now = _clock().millisecondsSinceEpoch ~/ 1000;
+    var at = shippedAt ?? now - 120; // a little in the past: the contract refuses a time ahead of its own clock
+    if (at < o.shippedAt) at = o.shippedAt;
+    return _act(calldata.markReturnShipped(orderRef, EscrowV2Calldata.hashText(carrier), EscrowV2Calldata.hashText(tracking.trim()),
+        proof.isEmpty ? Uint8List(32) : EscrowV2Calldata.hashText(proof), at));
+  }
+
+  /// Seller confirms the item came back: the contract refunds the buyer.
+  Future<String> confirmReturnReceived(String orderRef) => _act(calldata.confirmReturnReceived(orderRef));
+
+  /// Seller contests the returned item: the dispute goes back to PLEXUS.
+  Future<String> contestReturn(String orderRef, String reason) =>
+      _act(calldata.contestReturn(orderRef, EscrowV2Calldata.hashText(reason)));
+
+  Future<OrderInfo> _returnOrder(String orderRef, {required int status, required String wallet, required bool isSeller}) async {
+    final o = await reader.order(orderRef);
+    if (o == null) {
+      throw const EscrowException('ORDER_NOT_FOUND', 'This order was not found on the blockchain yet. Wait a moment and try again.');
+    }
+    if ((isSeller ? o.seller : o.buyer).toLowerCase() != wallet.toLowerCase()) {
+      throw const EscrowException('WRONG_WALLET', 'This order belongs to a different wallet.');
+    }
+    if (o.status != status) throw const EscrowException('WRONG_STEP', 'This return step is not open any more. Refresh the order.');
+    return o;
+  }
+
   // ---- withdrawals
   Future<String> withdraw() => _act(calldata.withdraw());
   Future<String> withdrawRefund() => _act(calldata.withdrawRefund());

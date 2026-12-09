@@ -122,7 +122,7 @@ class SignedQuote {
 
 /// The part of an on-chain order the app needs to decide what the user can do next.
 class OrderInfo {
-  const OrderInfo({
+  OrderInfo({
     required this.status,
     required this.buyer,
     required this.seller,
@@ -130,10 +130,18 @@ class OrderInfo {
     required this.deliveryAmount,
     required this.proposedDelivery,
     required this.adjustmentDeadline,
-  });
+    BigInt? returnCost,
+    this.returnReason = 0,
+    this.returnFunded = false,
+    this.shippedAt = 0,
+    this.returnDeadline = 0,
+  }) : returnCost = returnCost ?? BigInt.zero;
 
   /// Contract status codes (the Status enum in PlexusEscrowV2).
   static const int paid = 1, adjustmentProposed = 2, shipped = 3, disputed = 4, completed = 5, refunded = 6;
+  static const int returnApproved = 7, returnShipped = 8;
+  /// ReturnReason code for "changed mind": the buyer pays the return postage.
+  static const int changedMind = 4;
   static const List<String> statusNames = [
     'None', 'Paid', 'Delivery change proposed', 'Shipped', 'Disputed', 'Completed', 'Refunded', 'Return approved', 'Return shipped',
   ];
@@ -150,6 +158,21 @@ class OrderInfo {
   /// Unix time (seconds) until which the buyer can answer a delivery change.
   final int adjustmentDeadline;
 
+  /// Return postage the seller must fund after an approved return (0 when none or when the buyer pays it).
+  final BigInt returnCost;
+
+  /// The contract's ReturnReason code (0 = no return decided).
+  final int returnReason;
+
+  /// True once the return postage is funded (or there was nothing to fund): the buyer can ship the item back.
+  final bool returnFunded;
+
+  /// Unix time (seconds) the seller declared for the original shipment; a return cannot be dated before it.
+  final int shippedAt;
+
+  /// Unix time (seconds) by which the current return step must happen, otherwise the default outcome applies.
+  final int returnDeadline;
+
   String get statusName => status >= 0 && status < statusNames.length ? statusNames[status] : 'Unknown ($status)';
 
   /// What the buyer would pay on top of what is already held if the proposal is accepted.
@@ -162,8 +185,13 @@ class OrderInfo {
         productAmount: t[3] as BigInt,
         deliveryAmount: t[4] as BigInt,
         proposedDelivery: t[5] as BigInt,
+        returnCost: t[6] as BigInt,
         status: (t[10] as BigInt).toInt(),
+        returnReason: (t[11] as BigInt).toInt(),
+        returnFunded: t[15] as bool,
+        shippedAt: (t[18] as BigInt).toInt(),
         adjustmentDeadline: (t[20] as BigInt).toInt(),
+        returnDeadline: (t[22] as BigInt).toInt(),
       );
 }
 

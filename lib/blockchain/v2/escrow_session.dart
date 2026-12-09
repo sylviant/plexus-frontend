@@ -5,6 +5,7 @@ import 'escrow_payment_flow.dart';
 import 'escrow_v2_calldata.dart';
 import 'escrow_v2_config.dart';
 import 'escrow_v2_errors.dart';
+import 'escrow_v2_models.dart';
 import 'escrow_v2_ports.dart';
 import 'escrow_v2_service.dart';
 import 'injected_wallet.dart';
@@ -54,6 +55,12 @@ class EscrowSession {
     _sender = null;
     if (identical(s, _wc)) await _wc.disconnect();
   }
+
+  /// Reads the contract without a wallet (order state, balances).
+  ChainReader get reader => _reader;
+
+  /// The order as the contract stores it, or null when it is not on-chain (yet).
+  Future<OrderInfo?> onchainOrder(String orderId) => _reader.order(orderRefFor(orderId));
 
   EscrowV2Service get service {
     final s = sender;

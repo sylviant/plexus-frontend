@@ -101,15 +101,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final uri = await _session.startWalletConnect(onConnected: _onWalletConnected);
       if (uri == null || !mounted) return;
 
-      // On a phone, open the wallet app straight away; otherwise (or if none opens) show the QR code.
+      // On a phone (app or mobile browser), open the wallet app straight away: a QR code cannot be
+      // scanned from the screen showing it. Otherwise, or if no wallet opens, show the QR code.
+      final onPhone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
       var opened = false;
-      if (!kIsWeb) {
+      if (onPhone) {
         try {
           opened = await launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
         } catch (_) {
           opened = false;
         }
       }
+      // A browser cannot tell whether a wallet app really opened, so the web keeps the QR code as a fallback.
+      if (kIsWeb) opened = false;
       if (!opened && mounted) {
         showDialog(
           context: context,

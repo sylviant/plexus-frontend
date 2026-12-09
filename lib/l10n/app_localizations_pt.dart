@@ -1126,7 +1126,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get invitezVosAmisGagnez => 'Convide seus amigos e ganhe!';
 
   @override
-  String get partagezVotreCodeEtProfitez => 'Compartilhe seu código e aproveite descontos nas taxas de transação, além de ganhar comissões sobre as vendas dos seus amigos.';
+  String get partagezVotreCodeEtProfitez => 'Compartilhe seu código: você ganha 30% da comissão da PLEXUS sobre as compras dos seus amigos, e eles recebem 20% dela como cashback quando o pedido é entregue.';
 
   @override
   String get amisInvites => 'Amigos convidados';
@@ -1138,7 +1138,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get votreCodeUnique => 'Seu código único';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Junte-se a mim na PLEXUS! Use meu código: ${referralCode} para ganhar descontos nas suas compras. Baixe aqui: ${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'Junte-se a mim na PLEXUS! Use meu código: ${referralCode} para receber cashback nas suas compras depois de entregues. Baixe aqui: ${shareLink}';
 
   @override
   String get lienDePartageCopie => 'Link de compartilhamento copiado!';
@@ -1153,7 +1153,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get codeCopie => 'Código copiado!';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => 'Economia obtida com indicações: ';
+  String get economiesRealiseesGraceAuParrainage => 'Cashback recebido com indicações: ';
 
   @override
   String get supprimerLArticle => 'Excluir o item';
@@ -1444,7 +1444,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. CONDIÇÕES GERAIS DE VENDA';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- Pagamento Escrow seguro.\n- Comissão de 3% sobre as vendas.\n- Entrega sob responsabilidade do vendedor.\n';
+  String get paiementEscrowSecuriseCommissionDe => '- Pagamento Escrow seguro.\n- Comissão de 2% sobre o preço do produto, paga pelo vendedor (entrega excluída).\n- Entrega sob responsabilidade do vendedor.\n';
 
   @override
   String get t3Confidentialite => '3. PRIVACIDADE';
@@ -1564,7 +1564,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get expirationDuCode => 'Expiração do código';
 
   @override
-  String get livreEnMaximum14Jours => 'Entrega em no máximo 14 dias';
+  String get livreEnMaximum14Jours => 'Enviado em até 7 dias ou reembolsado';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1947,4 +1947,76 @@ class AppLocalizationsPt extends AppLocalizations {
     return '${count} itens';
   }
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => 'Saldo escrow (blockchain)';
+  @override
+  String get escrowConnectToSee => 'Conecte sua carteira para ver o que o contrato escrow guarda para você.';
+  @override
+  String get escrowConnectWallet => 'Conectar carteira';
+  @override
+  String get escrowSalesEarnings => 'Ganhos com vendas';
+  @override
+  String get escrowRefunds => 'Reembolsos';
+  @override
+  String get escrowRewards => 'Recompensas de indicação e cashback';
+  @override
+  String escrowMinimumNote(String min) => 'Ganhos e recompensas: mínimo de ${min} USDT. Reembolsos: sem mínimo.';
+  @override
+  String get escrowRewardsNeedVerification => 'As recompensas podem ser sacadas depois que sua identidade for verificada.';
+  @override
+  String get escrowWithdrawSent => 'Saque enviado. Os USDT chegam à sua carteira em cerca de um minuto.';
+  @override
+  String get deliveryFeeChange => 'Frete';
+  @override
+  String get deliveryFeeChangeHelp => 'Só uma vez, antes do envio. Uma redução é reembolsada ao comprador na hora; um aumento aguarda a resposta dele (5 dias).';
+  @override
+  String get newDeliveryFeeUsdt => 'Novo frete (USDT)';
+  @override
+  String get reasonLabel => 'Motivo';
+  @override
+  String get sendLabel => 'Enviar';
+  @override
+  String get deliveryFeeWaitingBuyer => 'Aguardando o comprador';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => 'Frete: ${oldFee} → ${newFee} USDT';
+  @override
+  String get acceptLabel => 'Aceitar';
+  @override
+  String get declineRefundLabel => 'Recusar (reembolso)';
+  @override
+  String get cancelOrderRefund => 'Cancelar pedido (reembolso total)';
+  @override
+  String get cancelOrderConfirm => 'Cancelar este pedido? O comprador recebe reembolso total.';
+  @override
+  String get transactionSent => 'Transação enviada. O pedido é atualizado após a confirmação.';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => 'Pagar a devolução (${amount} USDT)';
+  @override
+  String get returnPayPostageHelp => 'A PLEXUS aprovou uma devolução. Seus ganhos em escrow são usados primeiro, depois sua carteira. Sem pagamento a tempo, o comprador é reembolsado.';
+  @override
+  String get returnWaitingPostage => 'Aguardando o vendedor pagar a devolução';
+  @override
+  String get returnShipItem => 'Enviar a devolução';
+  @override
+  String get returnShipHelp => 'Devolva o item e informe o código de rastreio. Você é reembolsado quando o vendedor confirmar o recebimento.';
+  @override
+  String get trackingNumberRequired => 'Código de rastreio';
+  @override
+  String get returnWaitingBuyer => 'Aguardando o comprador devolver o item';
+  @override
+  String get returnItemReceived => 'Item recebido';
+  @override
+  String get returnConfirmHelp => 'Confirme que o item voltou como esperado. O contrato reembolsa então o comprador.';
+  @override
+  String get returnContest => 'Contestar a devolução';
+  @override
+  String get returnContestHelp => 'O item devolvido não é o que foi enviado? Explique o motivo: a PLEXUS decidirá.';
+  @override
+  String get returnWaitingSeller => 'Devolução enviada, aguardando o vendedor';
+  @override
+  String returnNextStepBefore(String date) => 'Devolução: próxima etapa até ${date}';
 }

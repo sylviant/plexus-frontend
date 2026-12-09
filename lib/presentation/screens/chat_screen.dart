@@ -9,6 +9,10 @@ import 'package:http/http.dart' as http;
 import 'package:plexus/core/api_config.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexus/l10n/l10n.dart';
+import 'package:plexus/blockchain/v2/escrow_session.dart';
+import 'package:plexus/blockchain/v2/escrow_v2_errors.dart';
+import 'package:plexus/blockchain/v2/escrow_v2_models.dart';
+import 'package:plexus/blockchain/v2/wallet_prompt.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -34,6 +38,7 @@ class _ChatScreenState extends State<ChatScreen> {
   StreamSubscription? _messageSubscription;
 
   Map<String, dynamic>? _currentOrder;
+  OrderInfo? _chainOrder; // the escrow order as the contract stores it (delivery fee change waiting, ...)
   bool _isRefreshing = false;
 
   // ─── Palette ─────────────────────────────────────────────────────────────
@@ -97,6 +102,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (mounted) {
             setState(() => _currentOrder = order);
           }
+          if (order is Map && order['escrowId'] != null) _loadChainOrder(idToFetch);
         }
       }
     } catch (e) {
@@ -106,10 +112,283 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  // ── Escrow V2: the money of a paid order moves only through the contract ──
+  bool get _isEscrowOrder => _currentOrder?['escrowId'] != null;
+
+  void _snack(String msg, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
+  }
+
+  /// True when a wallet is connected. Otherwise starts the connection and returns false (see ensureEscrowWallet).
+  Future<bool> _ensureWallet() => ensureEscrowWallet(
+        onMessage: (m, isError) => _snack(m, isError ? Colors.red : Colors.orange),
+        connectFirstText: l10n.connecteTonWalletDAbord,
+      );
+
+  Future<void> _loadChainOrder(String orderId) async {
+    try {
+      final o = await EscrowSession.instance.onchainOrder(orderId);
+      if (mounted) setState(() => _chainOrder = o);
+    } catch (e) {
+      debugPrint('on-chain order: $e');
+    }
+  }
+
+  String _orderRef() => EscrowSession.orderRefFor((_currentOrder?['_id'] ?? widget.orderId).toString());
+  static String _usdt(BigInt wei) => ((wei ~/ BigInt.from(10).pow(16)).toInt() / 100).toStringAsFixed(2);
+
+  /// Sends one wallet transaction on this order, then refreshes. The status follows the contract events.
+  Future<void> _sendEscrowTx(Future<String> Function() send) async {
+    if (!await _ensureWallet()) return;
+    try {
+      await send();
+      _snack(l10n.transactionSent, Colors.green);
+      _refreshOrder();
+    } on EscrowException catch (e) {
+      _snack(e.message, Colors.red);
+    } catch (e) {
+      _snack(interpretError(e).message, Colors.red);
+    }
+  }
+
+  // Seller: change the delivery fee once before shipping (proposeDeliveryAdjustment).
+  Future<void> _proposeDeliveryFee() async {
+    final amountCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    final current = _chainOrder != null ? _usdt(_chainOrder!.deliveryAmount) : null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deliveryFeeChange),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l10n.deliveryFeeChangeHelp, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: amountCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: l10n.newDeliveryFeeUsdt, hintText: current),
+          ),
+          TextField(controller: reasonCtrl, decoration: InputDecoration(labelText: l10n.reasonLabel)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.annuler)),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.sendLabel)),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final value = double.tryParse(amountCtrl.text.trim().replaceAll(',', '.'));
+    if (value == null || value < 0) {
+      _snack(l10n.newDeliveryFeeUsdt, Colors.red);
+      return;
+    }
+    final wei = BigInt.from((value * 100).round()) * BigInt.from(10).pow(16);
+    await _sendEscrowTx(() => EscrowSession.instance.service.proposeDeliveryAdjustment(_orderRef(), wei, reasonCtrl.text.trim()));
+  }
+
+  // Seller: cancel before shipping, the buyer is refunded in full (cancelBySeller).
+  Future<void> _cancelBySeller() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(l10n.cancelOrderConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.annuler)),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.cancelOrderRefund)),
+        ],
+      ),
+    );
+    if (ok == true) await _sendEscrowTx(() => EscrowSession.instance.service.cancelBySeller(_orderRef()));
+  }
+
+  // ── Returns approved by PLEXUS on a dispute (contract status ReturnApproved / ReturnShipped) ──
+  int? get _returnStep {
+    final st = _isEscrowOrder ? _chainOrder?.status : null;
+    return st == OrderInfo.returnApproved || st == OrderInfo.returnShipped ? st : null;
+  }
+
+  static String _date(int unixSeconds) {
+    final d = DateTime.fromMillisecondsSinceEpoch(unixSeconds * 1000).toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  Future<bool> _confirmDialog(String title, String text, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.annuler)),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+          ],
+        ),
+      ) ==
+      true;
+
+  // Seller: fund the return postage (escrow earnings first, then the wallet).
+  Future<void> _fundReturnPostage() async {
+    final o = _chainOrder;
+    if (o == null) return;
+    final label = l10n.returnPayPostage(_usdt(o.returnCost));
+    if (!await _confirmDialog(label, l10n.returnPayPostageHelp, l10n.sendLabel)) return;
+    await _sendEscrowTx(() => EscrowSession.instance.service.fundReturnPostageForOrder(_orderRef()));
+  }
+
+  // Buyer: record the return shipment.
+  Future<void> _shipReturn() async {
+    final trackingC = TextEditingController();
+    String carrier = _carriers.first;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(l10n.returnShipItem),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l10n.returnShipHelp, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: carrier,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l10n.transporteur),
+              items: _carriers.map((c) => DropdownMenuItem(value: c, child: Text(trData(c)))).toList(),
+              onChanged: (v) => setD(() => carrier = v ?? carrier),
+            ),
+            TextField(controller: trackingC, decoration: InputDecoration(labelText: l10n.trackingNumberRequired)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.annuler)),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.sendLabel)),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _sendEscrowTx(() => EscrowSession.instance.service.markReturnShipped(_orderRef(), carrier: carrier, tracking: trackingC.text));
+  }
+
+  // Seller: the item came back, the contract refunds the buyer.
+  Future<void> _confirmReturnReceived() async {
+    if (!await _confirmDialog(l10n.returnItemReceived, l10n.returnConfirmHelp, l10n.returnItemReceived)) return;
+    await _sendEscrowTx(() => EscrowSession.instance.service.confirmReturnReceived(_orderRef()));
+  }
+
+  // Seller: the returned item is not right, the dispute goes back to PLEXUS.
+  Future<void> _contestReturn() async {
+    final reasonC = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.returnContest),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l10n.returnContestHelp, style: const TextStyle(fontSize: 12)),
+          TextField(controller: reasonC, maxLines: 3, decoration: InputDecoration(labelText: l10n.reasonLabel)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.annuler)),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.sendLabel)),
+        ],
+      ),
+    );
+    if (ok != true || reasonC.text.trim().isEmpty) return;
+    await _sendEscrowTx(() => EscrowSession.instance.service.contestReturn(_orderRef(), reasonC.text.trim()));
+  }
+
+  Widget _waiting(String label) => _ActionButton(label: label, icon: Icons.hourglass_top_rounded, color: const Color(0xFF94A3B8));
+
+  Widget _sellerReturnButtons(int step) {
+    final o = _chainOrder!;
+    if (step == OrderInfo.returnApproved) {
+      if (!o.returnFunded && o.returnCost > BigInt.zero) {
+        return _ActionButton(
+          label: l10n.returnPayPostage(_usdt(o.returnCost)),
+          icon: Icons.payments_outlined,
+          color: const Color(0xFFF59E0B),
+          onPressed: _fundReturnPostage,
+        );
+      }
+      return _waiting(l10n.returnWaitingBuyer);
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      _ActionButton(
+        label: l10n.returnItemReceived,
+        icon: Icons.inventory_2_outlined,
+        color: const Color(0xFF10B981),
+        onPressed: _confirmReturnReceived,
+      ),
+      const SizedBox(width: 8),
+      _ActionButton(
+        label: l10n.returnContest,
+        icon: Icons.gavel_rounded,
+        color: const Color(0xFFEF4444),
+        onPressed: _contestReturn,
+      ),
+    ]);
+  }
+
+  Widget _buyerReturnButtons(int step) {
+    final o = _chainOrder!;
+    if (step == OrderInfo.returnApproved) {
+      if (!o.returnFunded) return _waiting(l10n.returnWaitingPostage);
+      return _ActionButton(
+        label: l10n.returnShipItem,
+        icon: Icons.assignment_return_outlined,
+        color: const Color(0xFF3B82F6),
+        onPressed: _shipReturn,
+      );
+    }
+    return _waiting(l10n.returnWaitingSeller);
+  }
+
+  // Buyer: answer the seller's higher delivery fee (accept pays the difference, decline refunds everything).
+  Future<void> _answerDeliveryFee() async {
+    final o = _chainOrder;
+    if (o == null) return;
+    final accept = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deliveryFeeChange),
+        content: Text(l10n.deliveryFeeProposal(_usdt(o.deliveryAmount), _usdt(o.proposedDelivery))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.annuler)),
+          OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.declineRefundLabel)),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.acceptLabel)),
+        ],
+      ),
+    );
+    if (accept == null) return;
+    await _sendEscrowTx(() => accept
+        ? EscrowSession.instance.service.acceptDeliveryAdjustmentForOrder(_orderRef())
+        : EscrowSession.instance.service.declineDeliveryAdjustment(_orderRef()));
+  }
+
   Future<void> _confirmReceipt() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final orderId = _currentOrder?['_id'] ?? widget.orderId;
     if (orderId == null) return;
+
+    if (_isEscrowOrder) {
+      // The buyer's wallet confirms on the contract, which pays the seller. The status follows the blockchain.
+      if (!await _ensureWallet()) return;
+      try {
+        await EscrowSession.instance.service.confirmReceipt(EscrowSession.orderRefFor(orderId.toString()));
+        final systemMsg = ChatMessage(
+          text: "📢 SYSTÈME : Réception confirmée. Fonds libérés.",
+          user: ChatUser(id: 'system', firstName: 'PLEXUS'),
+          createdAt: DateTime.now(),
+        );
+        _socketProvider.sendMessage(systemMsg, widget.conversationId, 'Système');
+        _snack(l10n.merciLeVendeurAEte, Colors.green);
+        _refreshOrder();
+      } on EscrowException catch (e) {
+        _snack(e.message, Colors.red);
+      } catch (e) {
+        _snack(interpretError(e).message, Colors.red);
+      }
+      return;
+    }
 
     try {
       final res = await http.put(
@@ -276,6 +555,28 @@ class _ChatScreenState extends State<ChatScreen> {
           'shippingCarrier': selectedCarrier,
         }),
       );
+
+      if (res.statusCode == 200 && _isEscrowOrder) {
+        // The server kept the tracking details; the seller's wallet now confirms the shipment on the contract,
+        // which starts the release timer. The order shows "shipped" once the contract's event is confirmed.
+        if (trackingC.text.trim().isEmpty) {
+          _snack(l10n.nSuiviOptionnel, Colors.orange);
+          return;
+        }
+        if (!await _ensureWallet()) return;
+        try {
+          // a little in the past: the contract refuses a shipping time ahead of its own clock
+          final shippedAt = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 120;
+          await EscrowSession.instance.service.markShipped(EscrowSession.orderRefFor(orderId.toString()),
+              carrier: selectedCarrier, tracking: trackingC.text.trim(), shippedAt: shippedAt);
+        } on EscrowException catch (e) {
+          _snack(e.message, Colors.red);
+          return;
+        } catch (e) {
+          _snack(interpretError(e).message, Colors.red);
+          return;
+        }
+      }
 
       if (res.statusCode == 200) {
         String msg = "📦 *COLIS EXPÉDIÉ* :\n• Transporteur: $selectedCarrier";
@@ -661,15 +962,54 @@ class _ChatScreenState extends State<ChatScreen> {
               if (!isSeller) _buildBuyerButtons(status),
             ],
           ),
+          if (_returnStep != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: isSeller ? _sellerReturnButtons(_returnStep!) : _buyerReturnButtons(_returnStep!),
+              ),
+            ),
+          if (_returnStep != null && _chainOrder!.returnDeadline > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                l10n.returnNextStepBefore(_date(_chainOrder!.returnDeadline)),
+                style: TextStyle(fontSize: 11, color: _textSub),
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _buildSellerButtons(String status) {
+    if (_returnStep != null) return const SizedBox.shrink(); // shown on their own line (_buildActionPanel)
     // NOUVEAU — le frais de livraison est déjà payé à la commande
     // (voir computeShippingFee), donc PENDING_SHIPPING et PAID mènent
     // tous deux directement à l'expédition : plus d'étape "offre" séparée.
+    if (_isEscrowOrder && status == "PENDING_SHIPPING") {
+      // Contract: a delivery fee change waiting for the buyer blocks shipping until the buyer answers.
+      if (_chainOrder?.status == OrderInfo.adjustmentProposed) {
+        return _ActionButton(label: l10n.deliveryFeeWaitingBuyer, icon: Icons.hourglass_top_rounded, color: const Color(0xFF94A3B8));
+      }
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        _ActionButton(
+          label: l10n.marquerExpedie,
+          icon: Icons.send_rounded,
+          color: const Color(0xFFF59E0B),
+          onPressed: _markAsShipped,
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert_rounded, size: 20),
+          onSelected: (v) => v == 'fee' ? _proposeDeliveryFee() : _cancelBySeller(),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'fee', child: Text(l10n.deliveryFeeChange)),
+            PopupMenuItem(value: 'cancel', child: Text(l10n.cancelOrderRefund)),
+          ],
+        ),
+      ]);
+    }
     if (status == "PENDING_SHIPPING" || status == "PAID") {
       return _ActionButton(
         label: l10n.marquerExpedie,
@@ -691,6 +1031,15 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildBuyerButtons(String status) {
+    if (_returnStep != null) return const SizedBox.shrink(); // shown on their own line (_buildActionPanel)
+    if (_isEscrowOrder && status == "PENDING_SHIPPING" && _chainOrder?.status == OrderInfo.adjustmentProposed) {
+      return _ActionButton(
+        label: l10n.deliveryFeeChange,
+        icon: Icons.local_shipping_outlined,
+        color: const Color(0xFFF59E0B),
+        onPressed: _answerDeliveryFee,
+      );
+    }
     // LEGACY — plus jamais atteint par de nouvelles commandes (le frais est
     // maintenant payé dès la commande initiale). Conservé uniquement pour
     // que d'éventuelles commandes déjà bloquées dans cet état puissent
@@ -702,17 +1051,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final double fee = (rawFee != null)
           ? double.tryParse(rawFee.toString()) ?? 0.0
           : 0.0;
-      final dynamic rawTotal =
-          _currentOrder?['totalAmount'] ?? 0.0;
-      final double totalProduct =
-          double.tryParse(rawTotal.toString()) ?? 0.0;
-      final double baseFees = (totalProduct + fee) * 0.03;
-      final double discount =
-      _currentOrder?['discountAmount'] != null
-          ? (_currentOrder!['discountAmount'] as num).toDouble()
-          : 0.0;
-      final double totalToPay =
-          totalProduct + fee + (baseFees - discount);
+      // The buyer pays the delivery fee only: the 2% commission is taken from the seller by the contract.
       final bool isPriceLoaded = fee > 0 ||
           (rawFee != null && rawFee.toString() == "0");
 

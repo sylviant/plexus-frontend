@@ -1126,7 +1126,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get invitezVosAmisGagnez => 'ادعُ أصدقاءك واربح!';
 
   @override
-  String get partagezVotreCodeEtProfitez => 'شارك رمزك واستفد من خصومات على رسوم معاملاتك واربح عمولات من مبيعات أصدقائك.';
+  String get partagezVotreCodeEtProfitez => 'شارك رمزك: تحصل على 30% من عمولة PLEXUS على مشتريات أصدقائك، ويستردّ أصدقاؤك 20% منها كاسترداد نقدي بعد تسليم طلبهم.';
 
   @override
   String get amisInvites => 'الأصدقاء المدعوون';
@@ -1138,7 +1138,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get votreCodeUnique => 'رمزك الفريد';
 
   @override
-  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'انضم إليّ على PLEXUS! استخدم رمزي: ${referralCode} للحصول على خصومات على مشترياتك. حمّل التطبيق من هنا: ${shareLink}';
+  String rejoinsMoiSurPlexusUtilise(String referralCode, String shareLink) => 'انضم إليّ على PLEXUS! استخدم رمزي: ${referralCode} لتحصل على استرداد نقدي على مشترياتك بعد تسليمها. حمّل التطبيق من هنا: ${shareLink}';
 
   @override
   String get lienDePartageCopie => 'تم نسخ رابط المشاركة!';
@@ -1153,7 +1153,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get codeCopie => 'تم نسخ الرمز!';
 
   @override
-  String get economiesRealiseesGraceAuParrainage => 'المدخرات المحققة بفضل الإحالة : ';
+  String get economiesRealiseesGraceAuParrainage => 'الاسترداد النقدي بفضل الإحالة : ';
 
   @override
   String get supprimerLArticle => 'حذف المنتج';
@@ -1444,7 +1444,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get t2ConditionsGeneralesCgv => '2. الشروط العامة للبيع';
 
   @override
-  String get paiementEscrowSecuriseCommissionDe => '- دفع آمن عبر Escrow.\n- عمولة 3% على المبيعات.\n- التوصيل على مسؤولية البائع.\n';
+  String get paiementEscrowSecuriseCommissionDe => '- دفع آمن عبر Escrow.\n- عمولة 2% على سعر المنتج يتحملها البائع (باستثناء التوصيل).\n- التوصيل على مسؤولية البائع.\n';
 
   @override
   String get t3Confidentialite => '3. الخصوصية';
@@ -1564,7 +1564,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expirationDuCode => 'انتهاء صلاحية الرمز';
 
   @override
-  String get livreEnMaximum14Jours => 'يُسلَّم خلال 14 يومًا كحد أقصى';
+  String get livreEnMaximum14Jours => 'يُشحن خلال 7 أيام أو يُسترد المبلغ';
 
   @override
   String fcfa(String price) => '${price} FCFA';
@@ -1965,4 +1965,76 @@ class AppLocalizationsAr extends AppLocalizations {
     return '${count} عنصر';
   }
 
+
+  // Escrow V2 (on-chain balances, delivery fee change, seller cancel)
+  @override
+  String get escrowBalancesTitle => 'رصيد الضمان (البلوك تشين)';
+  @override
+  String get escrowConnectToSee => 'اربط محفظتك لترى ما يحتفظ به عقد الضمان لك.';
+  @override
+  String get escrowConnectWallet => 'ربط المحفظة';
+  @override
+  String get escrowSalesEarnings => 'أرباح المبيعات';
+  @override
+  String get escrowRefunds => 'المبالغ المستردة';
+  @override
+  String get escrowRewards => 'مكافآت الإحالة والاسترداد النقدي';
+  @override
+  String escrowMinimumNote(String min) => 'الأرباح والمكافآت: الحد الأدنى ${min} USDT. المبالغ المستردة: بلا حد أدنى.';
+  @override
+  String get escrowRewardsNeedVerification => 'يمكن سحب المكافآت بعد التحقق من هويتك.';
+  @override
+  String get escrowWithdrawSent => 'تم إرسال السحب. ستصل USDT إلى محفظتك خلال دقيقة تقريبًا.';
+  @override
+  String get deliveryFeeChange => 'رسوم التوصيل';
+  @override
+  String get deliveryFeeChangeHelp => 'مرة واحدة فقط قبل الشحن. يُعاد الفرق فورًا للمشتري عند التخفيض؛ وعند الزيادة يُنتظر رده (5 أيام).';
+  @override
+  String get newDeliveryFeeUsdt => 'رسوم التوصيل الجديدة (USDT)';
+  @override
+  String get reasonLabel => 'السبب';
+  @override
+  String get sendLabel => 'إرسال';
+  @override
+  String get deliveryFeeWaitingBuyer => 'بانتظار المشتري';
+  @override
+  String deliveryFeeProposal(String oldFee, String newFee) => 'تغيير رسوم التوصيل: ${oldFee} ← ${newFee} USDT';
+  @override
+  String get acceptLabel => 'قبول';
+  @override
+  String get declineRefundLabel => 'رفض (استرداد)';
+  @override
+  String get cancelOrderRefund => 'إلغاء الطلب (استرداد كامل)';
+  @override
+  String get cancelOrderConfirm => 'إلغاء هذا الطلب؟ يحصل المشتري على استرداد كامل.';
+  @override
+  String get transactionSent => 'تم إرسال المعاملة. يتم تحديث الطلب بعد التأكيد.';
+
+  // Escrow V2 returns (postage, ship back, confirm or contest)
+  @override
+  String returnPayPostage(String amount) => 'دفع رسوم الإرجاع (${amount} USDT)';
+  @override
+  String get returnPayPostageHelp => 'وافقت PLEXUS على الإرجاع. تُستخدم أرباحك في الضمان أولًا ثم محفظتك. إذا لم يتم الدفع في الوقت المحدد يُعاد المبلغ للمشتري.';
+  @override
+  String get returnWaitingPostage => 'بانتظار دفع البائع لرسوم الإرجاع';
+  @override
+  String get returnShipItem => 'شحن المرتجع';
+  @override
+  String get returnShipHelp => 'أعد إرسال المنتج وأدخل رقم التتبع. يُعاد إليك المبلغ عندما يؤكد البائع الاستلام.';
+  @override
+  String get trackingNumberRequired => 'رقم التتبع';
+  @override
+  String get returnWaitingBuyer => 'بانتظار أن يعيد المشتري المنتج';
+  @override
+  String get returnItemReceived => 'تم استلام المنتج';
+  @override
+  String get returnConfirmHelp => 'أكّد أن المنتج عاد كما هو متوقع. يقوم العقد بعدها برد المبلغ للمشتري.';
+  @override
+  String get returnContest => 'الاعتراض على الإرجاع';
+  @override
+  String get returnContestHelp => 'هل المنتج المُعاد ليس ما تم إرساله؟ اشرح السبب: ستقرر PLEXUS.';
+  @override
+  String get returnWaitingSeller => 'تم إرسال المرتجع، بانتظار البائع';
+  @override
+  String returnNextStepBefore(String date) => 'الإرجاع: الخطوة التالية قبل ${date}';
 }
